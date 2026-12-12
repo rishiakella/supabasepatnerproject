@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supabase Dev Support & Bug Triage Board</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            supa: {
+              bg: '#1c1c1c',
+              surface: '#232323',
+              surfaceHover: '#2a2a2a',
+              border: '#2e2e2e',
+              borderLight: '#3e3e3e',
+              emerald: '#3ecf8e',
+              emeraldDark: '#249f67',
+              text: '#ededed',
+              muted: '#8f8f8f',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #1c1c1c;
+      color: #ededed;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1c1c1c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #333333;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484848;
+    }
+    .kanban-col-dragover {
+      border-color: #3ecf8e !important;
+      background-color: rgba(62, 207, 142, 0.04) !important;
+    }
+    .card-dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#1c1c1c] text-[#ededed] antialiased selection:bg-[#3ecf8e]/30 selection:text-[#3ecf8e]">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation & Header -->
+  <header class="sticky top-0 z-30 bg-[#1c1c1c]/95 backdrop-blur border-b border-[#2e2e2e]">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
+      <!-- Row 1: Brand Title + KPI Pills + Utility Actions -->
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-[#3ecf8e]/15 border border-[#3ecf8e]/40 flex items-center justify-center shrink-0">
+            <!-- Supabase-style lightning bolt SVG -->
+            <svg class="w-5 h-5 text-[#3ecf8e]" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-white">Supabase Dev Support &amp; Bug Triage Board</h1>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#232323] border border-[#2e2e2e] text-[#3ecf8e]">v1.0 • Postgres Ready</span>
+            </div>
+            <p class="text-xs text-[#8f8f8f] mt-0.5">Developer issue reproduction, root-cause diagnostics, SQL/log triage &amp; KB tracking</p>
+          </div>
+        </div>
+
+        <!-- Live KPI Summary Pills -->
+        <div id="kpi-bar" class="flex flex-wrap items-center gap-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Global Data Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openExportModal()" class="px-3 py-2 rounded-lg text-xs font-medium bg-[#232323] hover:bg-[#2a2a2a] text-[#ededed] border border-[#2e2e2e] hover:border-[#3e3e3e] transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-[#3ecf8e]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Export JSON / SQL Seed
+          </button>
+          <button onclick="openResetConfirm()" class="px-3 py-2 rounded-lg text-xs font-medium bg-[#232323] hover:bg-red-950/40 text-[#8f8f8f] hover:text-red-300 border border-[#2e2e2e] hover:border-red-800/60 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Reset Demo Data
+          </button>
+          <button onclick="openNewModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#3ecf8e] hover:bg-[#34b87d] text-[#121212] shadow-sm shadow-[#3ecf8e]/20 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            New Issue
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Search & Filters -->
+      <div class="mt-4 pt-3 border-t border-[#2e2e2e]/80 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+        <!-- Search Input -->
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-[#8f8f8f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search by ID (SUP-101), title, SQL error, root cause, or assignee..."
+            class="w-full pl-9 pr-8 py-2 rounded-lg bg-[#232323] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs sm:text-sm text-[#ededed] placeholder-[#737373] transition"
+          />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8f8f8f] hover:text-white text-xs px-1">✕</button>
+        </div>
+
+        <!-- Severity Filter -->
+        <div class="flex items-center gap-2">
+          <label for="severity-filter" class="text-xs text-[#8f8f8f] shrink-0">Severity:</label>
+          <select id="severity-filter" class="w-full md:w-auto px-3 py-2 rounded-lg bg-[#232323] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-[#ededed]">
+            <option value="ALL">All Severities</option>
+            <option value="P0">P0 Critical</option>
+            <option value="P1">P1 High</option>
+            <option value="P2">P2 Medium</option>
+            <option value="P3">P3 Low</option>
+          </select>
+        </div>
+
+        <!-- Category Filter -->
+        <div class="flex items-center gap-2">
+          <label for="category-filter" class="text-xs text-[#8f8f8f] shrink-0">Category:</label>
+          <select id="category-filter" class="w-full md:w-auto px-3 py-2 rounded-lg bg-[#232323] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-[#ededed]">
+            <option value="ALL">All Categories</option>
+            <option value="Postgres/SQL">Postgres/SQL</option>
+            <option value="Auth/RLS">Auth/RLS</option>
+            <option value="Edge Functions">Edge Functions</option>
+            <option value="Storage">Storage</option>
+            <option value="Realtime">Realtime</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Kanban Triage Board -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+
+      <!-- Column 1: Needs Triage / Repro -->
+      <section
+        data-status="triage"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'triage')"
+        class="kanban-column bg-[#181818] border border-[#2e2e2e] rounded-xl p-4 flex flex-col min-h-[540px] transition-colors"
+      >
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-[#2e2e2e]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <h2 class="text-sm font-semibold text-white">Needs Triage / Repro</h2>
+          </div>
+          <span id="count-triage" class="text-xs font-mono px-2 py-0.5 rounded-md bg-[#232323] border border-[#2e2e2e] text-[#8f8f8f]">0</span>
+        </div>
+        <div id="col-triage" class="flex-1 flex flex-col gap-3"></div>
+      </section>
+
+      <!-- Column 2: In Progress / Root Cause -->
+      <section
+        data-status="in_progress"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'in_progress')"
+        class="kanban-column bg-[#181818] border border-[#2e2e2e] rounded-xl p-4 flex flex-col min-h-[540px] transition-colors"
+      >
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-[#2e2e2e]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+            <h2 class="text-sm font-semibold text-white">In Progress / Root Cause</h2>
+          </div>
+          <span id="count-in_progress" class="text-xs font-mono px-2 py-0.5 rounded-md bg-[#232323] border border-[#2e2e2e] text-[#8f8f8f]">0</span>
+        </div>
+        <div id="col-in_progress" class="flex-1 flex flex-col gap-3"></div>
+      </section>
+
+      <!-- Column 3: Resolved / Docs Updated -->
+      <section
+        data-status="resolved"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'resolved')"
+        class="kanban-column bg-[#181818] border border-[#2e2e2e] rounded-xl p-4 flex flex-col min-h-[540px] transition-colors"
+      >
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-[#2e2e2e]">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#3ecf8e]"></span>
+            <h2 class="text-sm font-semibold text-white">Resolved / Docs Updated</h2>
+          </div>
+          <span id="count-resolved" class="text-xs font-mono px-2 py-0.5 rounded-md bg-[#232323] border border-[#2e2e2e] text-[#8f8f8f]">0</span>
+        </div>
+        <div id="col-resolved" class="flex-1 flex flex-col gap-3"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- DETAIL & TRIAGE SLIDE-OVER DRAWER                                     -->
+  <!-- ===================================================================== -->
+  <div id="detail-drawer-backdrop" onclick="closeDetailDrawer()" class="fixed inset-0 z-40 bg-black/70 backdrop-blur-xs hidden transition-opacity"></div>
+  <aside id="detail-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-2xl bg-[#1f1f1f] border-l border-[#2e2e2e] shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col">
+    <!-- Drawer Header -->
+    <div class="px-6 py-4 bg-[#232323] border-b border-[#2e2e2e] flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="drawer-issue-id" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-[#1c1c1c] border border-[#3e3e3e] text-[#3ecf8e]">SUP-101</span>
+        <span id="drawer-header-title" class="text-sm font-semibold text-white truncate">Issue Details</span>
+      </div>
+      <button onclick="closeDetailDrawer()" class="p-2 rounded-lg text-[#8f8f8f] hover:text-white hover:bg-[#2e2e2e] transition" aria-label="Close drawer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Drawer Body (Scrollable Form) -->
+    <form id="detail-form" onsubmit="saveDetailChanges(event)" class="flex-1 overflow-y-auto p-6 space-y-5">
+      <input type="hidden" id="edit-id" />
+
+      <!-- Title -->
+      <div>
+        <label class="block text-xs font-medium text-[#8f8f8f] mb-1.5">Issue Title</label>
+        <input id="edit-title" type="text" required class="w-full px-3.5 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-sm text-white" />
+      </div>
+
+      <!-- Metadata Grid: Status, Severity, Category, Assignee -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1.5">Triage Stage / Status</label>
+          <select id="edit-status" class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white">
+            <option value="triage">Needs Triage / Repro</option>
+            <option value="in_progress">In Progress / Root Cause</option>
+            <option value="resolved">Resolved / Docs Updated</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1.5">Severity</label>
+          <select id="edit-severity" class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white">
+            <option value="P0">P0 Critical (Outage / Data Risk)</option>
+            <option value="P1">P1 High (Blocked Workflow)</option>
+            <option value="P2">P2 Medium (Workaround Exists)</option>
+            <option value="P3">P3 Low (Minor / Docs)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1.5">Product Area / Category</label>
+          <select id="edit-category" class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white">
+            <option value="Postgres/SQL">Postgres/SQL</option>
+            <option value="Auth/RLS">Auth/RLS</option>
+            <option value="Edge Functions">Edge Functions</option>
+            <option value="Storage">Storage</option>
+            <option value="Realtime">Realtime</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1.5">Assigned Engineer / Support Owner</label>
+          <input id="edit-assignee" type="text" placeholder="e.g. Rishi A." class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white" />
+        </div>
+      </div>
+
+      <!-- Knowledge Base / Docs Updated Checkbox -->
+      <div class="p-3.5 rounded-xl bg-[#232323] border border-[#2e2e2e] flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-white">Knowledge Base / Troubleshooting Docs Updated</p>
+          <p class="text-[11px] text-[#8f8f8f] mt-0.5">Confirm runbook, GitHub Discussion, or public docs reflect this fix so users can self-serve.</p>
+        </div>
+        <label class="inline-flex items-center cursor-pointer shrink-0">
+          <input id="edit-docs-updated" type="checkbox" class="sr-only peer" />
+          <div class="w-11 h-6 bg-[#181818] border border-[#3e3e3e] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#8f8f8f] peer-checked:after:bg-[#121212] after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-[#3ecf8e] peer-checked:border-[#3ecf8e]"></div>
+        </label>
+      </div>
+
+      <!-- Reproduction Steps -->
+      <div>
+        <label class="block text-xs font-medium text-[#8f8f8f] mb-1.5">Reproduction Steps</label>
+        <textarea id="edit-repro" rows="4" placeholder="1. Enable RLS on table...&#10;2. Query via PostgREST client..." class="w-full px-3.5 py-2.5 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-[#ededed] leading-relaxed"></textarea>
+      </div>
+
+      <!-- Attached SQL / Error Log Snippet -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-medium text-[#8f8f8f]">Attached SQL / Error Log Snippet</label>
+          <button type="button" onclick="copySnippetFromDrawer()" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-[#232323] hover:bg-[#2e2e2e] text-[#3ecf8e] border border-[#3e3e3e] transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            Copy SQL/Log
+          </button>
+        </div>
+        <textarea id="edit-sql" rows="6" spellcheck="false" placeholder="-- Paste SQL query, RLS policy, or Postgres error stack trace here" class="w-full px-3.5 py-2.5 rounded-lg bg-[#141414] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none font-mono text-xs text-emerald-300 leading-relaxed"></textarea>
+      </div>
+
+      <!-- Root Cause & Resolution Notes -->
+      <div>
+        <label class="block text-xs font-medium text-[#8f8f8f] mb-1.5">Root Cause &amp; Resolution Notes</label>
+        <textarea id="edit-rootcause" rows="3" placeholder="Document underlying Postgres/API behavior, workaround, or upstream PR fix..." class="w-full px-3.5 py-2.5 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-[#ededed] leading-relaxed"></textarea>
+      </div>
+    </form>
+
+    <!-- Drawer Footer -->
+    <div class="px-6 py-4 bg-[#232323] border-t border-[#2e2e2e] flex items-center justify-between gap-3">
+      <button type="button" onclick="deleteCurrentIssue()" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-red-950/50 hover:bg-red-900/60 text-red-300 border border-red-800/60 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        Delete Issue
+      </button>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="closeDetailDrawer()" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#181818] hover:bg-[#2a2a2a] text-[#ededed] border border-[#2e2e2e] transition">Cancel</button>
+        <button type="submit" form="detail-form" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#3ecf8e] hover:bg-[#34b87d] text-[#121212] transition">Save Changes</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- "+ NEW ISSUE" MODAL                                                   -->
+  <!-- ===================================================================== -->
+  <div id="new-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="bg-[#1f1f1f] border border-[#2e2e2e] rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-[#232323] border-b border-[#2e2e2e] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#3ecf8e]"></span>
+          <h3 class="text-sm font-semibold text-white">Log New Developer Support Ticket</h3>
+        </div>
+        <button onclick="closeNewModal()" class="p-1.5 rounded-lg text-[#8f8f8f] hover:text-white hover:bg-[#2e2e2e]">✕</button>
+      </div>
+
+      <form id="new-issue-form" onsubmit="createNewIssue(event)" class="p-6 overflow-y-auto space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1">Issue Title <span class="text-red-400">*</span></label>
+          <input id="new-title" type="text" required placeholder="e.g., PostgREST RPC timeout when passing large JSONB array" class="w-full px-3.5 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-sm text-white" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-[#8f8f8f] mb-1">Severity</label>
+            <select id="new-severity" class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white">
+              <option value="P0">P0 Critical</option>
+              <option value="P1" selected>P1 High</option>
+              <option value="P2">P2 Medium</option>
+              <option value="P3">P3 Low</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-[#8f8f8f] mb-1">Category</label>
+            <select id="new-category" class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white">
+              <option value="Postgres/SQL">Postgres/SQL</option>
+              <option value="Auth/RLS">Auth/RLS</option>
+              <option value="Edge Functions">Edge Functions</option>
+              <option value="Storage">Storage</option>
+              <option value="Realtime">Realtime</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-[#8f8f8f] mb-1">Initial Column</label>
+            <select id="new-status" class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white">
+              <option value="triage" selected>Needs Triage / Repro</option>
+              <option value="in_progress">In Progress / Root Cause</option>
+              <option value="resolved">Resolved / Docs Updated</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-[#8f8f8f] mb-1">Assignee</label>
+            <input id="new-assignee" type="text" value="Rishi A." class="w-full px-3 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1">Reproduction Steps</label>
+          <textarea id="new-repro" rows="3" placeholder="Step-by-step instructions to reproduce the developer's report..." class="w-full px-3.5 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1">SQL / Error Log Snippet</label>
+          <textarea id="new-sql" rows="4" spellcheck="false" placeholder="ERROR: 42P17: infinite recursion detected in policy for relation..." class="w-full px-3.5 py-2 rounded-lg bg-[#141414] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none font-mono text-xs text-emerald-300"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#8f8f8f] mb-1">Root Cause Notes (Optional)</label>
+          <textarea id="new-rootcause" rows="2" placeholder="Initial hypothesis or diagnostic notes..." class="w-full px-3.5 py-2 rounded-lg bg-[#181818] border border-[#2e2e2e] focus:border-[#3ecf8e] focus:outline-none text-xs text-white"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-[#2e2e2e]">
+          <button type="button" onclick="closeNewModal()" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#232323] hover:bg-[#2a2a2a] text-[#ededed] border border-[#2e2e2e]">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#3ecf8e] hover:bg-[#34b87d] text-[#121212]">Create Ticket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- EXPORT JSON / SUPABASE POSTGRES SQL SEED MODAL                        -->
+  <!-- ===================================================================== -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="bg-[#1f1f1f] border border-[#2e2e2e] rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-[#232323] border-b border-[#2e2e2e] flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-white">Export Board Data (Supabase Postgres SQL Seed / JSON)</h3>
+          <p class="text-[11px] text-[#8f8f8f]">Ready to run directly inside the Supabase SQL Editor to persist your triage board</p>
+        </div>
+        <button onclick="closeExportModal()" class="p-1.5 rounded-lg text-[#8f8f8f] hover:text-white hover:bg-[#2e2e2e]">✕</button>
+      </div>
+
+      <div class="p-6 flex-1 overflow-y-auto space-y-4">
+        <!-- Format Switcher Tabs -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="inline-flex rounded-lg bg-[#181818] p-1 border border-[#2e2e2e]">
+            <button id="tab-sql" onclick="switchExportTab('sql')" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#3ecf8e] text-[#121212] transition">Postgres SQL Seed (.sql)</button>
+            <button id="tab-json" onclick="switchExportTab('json')" class="px-3 py-1.5 rounded-md text-xs font-medium text-[#8f8f8f] hover:text-white transition">JSON Backup (.json)</button>
+          </div>
+          <button onclick="copyExportContent()" class="px-3 py-1.5 rounded-lg text-xs font-mono font-medium bg-[#232323] hover:bg-[#2e2e2e] text-[#3ecf8e] border border-[#3e3e3e] flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            Copy Output
+          </button>
+        </div>
+
+        <textarea id="export-output" readonly rows="15" spellcheck="false" class="w-full p-4 rounded-xl bg-[#141414] border border-[#2e2e2e] font-mono text-xs text-emerald-300 leading-relaxed focus:outline-none"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- RESET DEMO DATA CONFIRMATION MODAL (No browser confirm())             -->
+  <!-- ===================================================================== -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="bg-[#1f1f1f] border border-[#2e2e2e] rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <h3 class="text-base font-semibold text-white">Reset Demo Triage Data?</h3>
+      <p class="text-xs text-[#8f8f8f] leading-relaxed">
+        This will restore the 5 default Supabase/Postgres developer support tickets and overwrite your current local changes.
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeResetConfirm()" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#232323] hover:bg-[#2a2a2a] text-[#ededed] border border-[#2e2e2e]">Cancel</button>
+        <button onclick="confirmResetDemoData()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-500 text-white">Reset to Defaults</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden helper textarea for safe clipboard copying inside sandboxed iframes -->
+  <textarea id="clipboard-helper" class="fixed -left-[9999px] top-0 opacity-0" aria-hidden="true"></textarea>
+
+  <script>
+    // =========================================================================
+    // 1. INITIAL DEMO DATA (5 Realistic Supabase / Postgres Support Tickets)
+    // =========================================================================
+    const STORAGE_KEY = 'supabase_dev_support_triage_v1';
+
+    const DEFAULT_ISSUES = [
+      {
+        id: 'SUP-101',
+        title: 'RLS policy infinite recursion on self-referencing org_members table',
+        severity: 'P0',
+        category: 'Auth/RLS',
+        status: 'in_progress',
+        assignee: 'Rishi A.',
+        docsUpdated: false,
+        reproSteps: '1. Create `org_members (org_id uuid, user_id uuid, role text)` with RLS enabled.\n2. Add a SELECT policy querying `org_members` directly inside the `USING` clause to verify membership.\n3. Run `supabase.from("org_members").select("*")` as an authenticated user.',
+        sqlSnippet: `-- Failing RLS Policy causing 42P17:\nCREATE POLICY "Members can view org peers" ON public.org_members\nFOR SELECT USING (\n  org_id IN (SELECT org_id FROM public.org_members WHERE user_id = auth.uid())\n);\n-- ERROR: 42P17: infinite recursion detected in policy for relation "org_members"\n\n-- Recommended Fix: SECURITY DEFINER helper function\nCREATE OR REPLACE FUNCTION public.get_my_org_ids()\nRETURNS SETOF uuid LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$\n  SELECT org_id FROM public.org_members WHERE user_id = auth.uid();\n$$;`,
+        rootCause: 'Postgres evaluates RLS policies recursively when a policy queries the same protected table. Wrapping the lookup in a `SECURITY DEFINER` function with locked `search_path` bypasses recursive policy evaluation safely.'
+      },
+      {
+        id: 'SUP-102',
+        title: 'Postgres connection pool exhaustion in Supavisor transaction mode (port 6543)',
+        severity: 'P0',
+        category: 'Postgres/SQL',
+        status: 'triage',
+        assignee: 'Rishi A.',
+        docsUpdated: false,
+        reproSteps: '1. Deploy Next.js serverless routes using Prisma/pg connecting to Supavisor port 6543.\n2. Trigger burst traffic of ~120 concurrent requests.\n3. Observe intermittent `MaxClientsInSessionMode` / `prepared statement "s0" already exists` errors.',
+        sqlSnippet: `-- Active connection inspection query:\nSELECT state, wait_event_type, wait_event, count(*)\nFROM pg_stat_activity\nWHERE backend_type = 'client backend'\nGROUP BY 1, 2, 3\nORDER BY count DESC;\n\n-- Error log:\n-- ERROR: prepared statement "s1" already exists (SQLSTATE 42P05)\n-- Connection string missing: ?pgbouncer=true&connection_limit=1`,
+        rootCause: 'Serverless functions are opening persistent pools per invocation and using named prepared statements over transaction-mode pooling (port 6543) without disabling prepared statements.'
+      },
+      {
+        id: 'SUP-103',
+        title: 'Edge Function CORS preflight OPTIONS request fails with 401 before handler runs',
+        severity: 'P1',
+        category: 'Edge Functions',
+        status: 'resolved',
+        assignee: 'Rishi A.',
+        docsUpdated: true,
+        reproSteps: '1. Invoke a custom Deno Edge Function from a browser `fetch()` with custom headers (`x-client-info`, `apikey`, `authorization`).\n2. Browser sends HTTP `OPTIONS` preflight.\n3. Preflight fails in browser console with `Response to preflight request doesn\'t pass access control check`.',
+        sqlSnippet: `// Deno Edge Function fix (supabase/functions/webhook-sync/index.ts)\nconst corsHeaders = {\n  'Access-Control-Allow-Origin': '*',\n  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',\n};\n\nDeno.serve(async (req) => {\n  if (req.method === 'OPTIONS') {\n    return new Response('ok', { headers: corsHeaders });\n  }\n  // ... main logic returning headers: { ...corsHeaders, 'Content-Type': 'application/json' }\n});`,
+        rootCause: 'Handler did not explicitly intercept `req.method === "OPTIONS"` and return HTTP 200 with `Access-Control-Allow-Headers` including `apikey` and `x-client-info`. Updated Edge Functions troubleshooting guide.'
+      },
+      {
+        id: 'SUP-104',
+        title: 'Realtime Postgres Changes broadcast latency spike under bulk UPDATE transaction',
+        severity: 'P2',
+        category: 'Realtime',
+        status: 'triage',
+        assignee: 'Unassigned',
+        docsUpdated: false,
+        reproSteps: '1. Subscribe 500 clients to `postgres_changes` on `public.notifications`.\n2. Run a single batch `UPDATE notifications SET read = true WHERE user_id = ...` touching 15,000 rows.\n3. Downstream websocket delivery lags by 8–12 seconds.',
+        sqlSnippet: `-- Check replication slot lag & publication tables:\nSELECT slot_name, active,\n       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal\nFROM pg_replication_slots;\n\nSELECT * FROM pg_publication_tables WHERE pubname = 'supabase_realtime';`,
+        rootCause: 'Single-threaded WAL decoding (`wal2json` / logical replication) processes every row change sequentially when a large table with heavy RLS rules is updated in one transaction. Recommend Realtime Broadcast or smaller batch chunks.'
+      },
+      {
+        id: 'SUP-105',
+        title: 'Storage createSignedUrl returns 403 InvalidJWT after bucket policy migration',
+        severity: 'P2',
+        category: 'Storage',
+        status: 'in_progress',
+        assignee: 'Rishi A.',
+        docsUpdated: false,
+        reproSteps: '1. Generate signed URL via `supabase.storage.from("invoices").createSignedUrl("2026/inv-88.pdf", 3600)`.\n2. Open URL in incognito browser.\n3. Storage API returns `403 Forbidden: signature verification failed` despite valid expiration.',
+        sqlSnippet: `-- Inspect storage.objects RLS policies for private bucket:\nSELECT policyname, permissive, roles, cmd, qual, with_check\nFROM pg_policies\nWHERE schemaname = 'storage' AND tablename = 'objects';\n\n-- Response payload:\n-- {"statusCode":"403","error":"Unauthorized","message":"new row violates row-level security policy"}`,
+        rootCause: 'Investigating mismatch between `storage.objects` SELECT policy path prefix `(storage.foldername(name))[1]` and JWT `sub` claim when signing URLs from a service role worker.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT
+    // =========================================================================
+    let issues = [];
+    let draggedIssueId = null;
+    let activeExportTab = 'sql';
+
+    function loadIssues() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            issues = parsed;
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to read localStorage:', err);
+      }
+      issues = JSON.parse(JSON.stringify(DEFAULT_ISSUES));
+      saveIssues();
+    }
+
+    function saveIssues() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(issues));
+      } catch (err) {
+        console.error('Failed to save localStorage:', err);
+      }
+    }
+
+    // =========================================================================
+    // 3. UI HELPERS (Badges, Escaping, Toast, Safe Clipboard)
+    // =========================================================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getSeverityBadge(sev) {
+      const map = {
+        P0: 'bg-red-500/15 text-red-400 border-red-500/40',
+        P1: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+        P2: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+        P3: 'bg-zinc-500/15 text-zinc-300 border-zinc-500/40'
+      };
+      const labels = {
+        P0: 'P0 Critical',
+        P1: 'P1 High',
+        P2: 'P2 Medium',
+        P3: 'P3 Low'
+      };
+      const cls = map[sev] || map.P2;
+      return `<span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md border ${cls}">${labels[sev] || sev}</span>`;
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto px-4 py-2.5 rounded-xl bg-[#232323] border border-[#3ecf8e]/60 text-xs font-medium text-white shadow-xl flex items-center gap-2 transition-all duration-200';
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#3ecf8e]"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    function copyTextSafely(text, successMsg = 'Copied to clipboard') {
+      const helper = document.getElementById('clipboard-helper');
+      helper.value = text;
+      helper.select();
+      helper.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        console.error('Copy failed:', err);
+        showToast('Unable to copy automatically — please select and copy manually.');
+      }
+    }
+
+    // =========================================================================
+    // 4. RENDERING KPI PILLS & KANBAN BOARD
+    // =========================================================================
+    function renderKPIs() {
+      const total = issues.length;
+      const criticalHigh = issues.filter(i => (i.severity === 'P0' || i.severity === 'P1') && i.status !== 'resolved').length;
+      const openRepro = issues.filter(i => i.status === 'triage').length;
+      const resolved = issues.filter(i => i.status === 'resolved').length;
+
+      const kpiBar = document.getElementById('kpi-bar');
+      kpiBar.innerHTML = `
+        <div class="px-3 py-1.5 rounded-lg bg-[#232323] border border-[#2e2e2e] flex items-center gap-2">
+          <span class="text-[11px] text-[#8f8f8f]">Total Issues</span>
+          <span class="font-mono text-xs font-semibold text-white">${total}</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-red-950/25 border border-red-900/50 flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+          <span class="text-[11px] text-red-300">P0/P1 Active</span>
+          <span class="font-mono text-xs font-semibold text-red-300">${criticalHigh}</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-amber-950/25 border border-amber-900/50 flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <span class="text-[11px] text-amber-200">Open Repro Needed</span>
+          <span class="font-mono text-xs font-semibold text-amber-300">${openRepro}</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-[#3ecf8e]/10 border border-[#3ecf8e]/30 flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#3ecf8e]"></span>
+          <span class="text-[11px] text-[#3ecf8e]">Resolved</span>
+          <span class="font-mono text-xs font-semibold text-[#3ecf8e]">${resolved}</span>
+        </div>
+      `;
+    }
+
+    function getFilteredIssues() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const sevFilter = document.getElementById('severity-filter').value;
+      const catFilter = document.getElementById('category-filter').value;
+
+      return issues.filter(issue => {
+        if (sevFilter !== 'ALL' && issue.severity !== sevFilter) return false;
+        if (catFilter !== 'ALL' && issue.category !== catFilter) return false;
+        if (query) {
+          const haystack = [
+            issue.id,
+            issue.title,
+            issue.category,
+            issue.assignee,
+            issue.reproSteps,
+            issue.sqlSnippet,
+            issue.rootCause
+          ].join(' ').toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderBoard() {
+      renderKPIs();
+      const filtered = getFilteredIssues();
+
+      const columns = {
+        triage: document.getElementById('col-triage'),
+        in_progress: document.getElementById('col-in_progress'),
+        resolved: document.getElementById('col-resolved')
+      };
+
+      Object.values(columns).forEach(col => (col.innerHTML = ''));
+
+      const counts = { triage: 0, in_progress: 0, resolved: 0 };
+
+      filtered.forEach(issue => {
+        const status = counts[issue.status] !== undefined ? issue.status : 'triage';
+        counts[status]++;
+        columns[status].appendChild(createIssueCardElement(issue));
+      });
+
+      // Empty state placeholders per column
+      Object.keys(columns).forEach(status => {
+        document.getElementById(`count-${status}`).textContent = counts[status];
+        if (counts[status] === 0) {
+          columns[status].innerHTML = `
+            <div class="border border-dashed border-[#2e2e2e] rounded-xl p-6 text-center text-xs text-[#6e6e6e] my-auto">
+              No matching tickets in this stage.<br/>Drag a card here or adjust filters.
+            </div>
+          `;
+        }
+      });
+    }
+
+    function createIssueCardElement(issue) {
+      const card = document.createElement('article');
+      card.draggable = true;
+      card.dataset.id = issue.id;
+      card.className = 'group bg-[#232323] hover:bg-[#272727] border border-[#2e2e2e] hover:border-[#3e3e3e] rounded-xl p-4 cursor-pointer transition-all shadow-sm flex flex-col gap-3';
+
+      // Drag events
+      card.addEventListener('dragstart', e => {
+        draggedIssueId = issue.id;
+        card.classList.add('card-dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', issue.id);
+      });
+      card.addEventListener('dragend', () => {
+        draggedIssueId = null;
+        card.classList.remove('card-dragging');
+        document.querySelectorAll('.kanban-column').forEach(c => c.classList.remove('kanban-col-dragover'));
+      });
+
+      // Open drawer on card click (unless clicking quick move buttons)
+      card.addEventListener('click', e => {
+        if (e.target.closest('[data-quick-move]')) return;
+        openDetailDrawer(issue.id);
+      });
+
+      const summaryText = issue.rootCause?.trim() || issue.reproSteps?.trim() || 'Click to inspect reproduction steps and attached SQL/logs.';
+      const hasSql = Boolean(issue.sqlSnippet && issue.sqlSnippet.trim());
+
+      // Quick status transition buttons
+      let quickButtonsHtml = '';
+      if (issue.status === 'triage') {
+        quickButtonsHtml = `
+          <button data-quick-move onclick="quickMoveIssue('${issue.id}', 'in_progress')" title="Move to In Progress" class="px-2 py-1 rounded-md text-[11px] font-medium bg-[#1c1c1c] hover:bg-[#3ecf8e]/15 text-[#8f8f8f] hover:text-[#3ecf8e] border border-[#2e2e2e] hover:border-[#3ecf8e]/40 transition">
+            Triage →
+          </button>
+        `;
+      } else if (issue.status === 'in_progress') {
+        quickButtonsHtml = `
+          <button data-quick-move onclick="quickMoveIssue('${issue.id}', 'triage')" title="Move back to Needs Triage" class="px-2 py-1 rounded-md text-[11px] font-medium bg-[#1c1c1c] hover:bg-[#2e2e2e] text-[#8f8f8f] hover:text-white border border-[#2e2e2e] transition">
+            ← Repro
+          </button>
+          <button data-quick-move onclick="quickMoveIssue('${issue.id}', 'resolved')" title="Mark Resolved" class="px-2 py-1 rounded-md text-[11px] font-medium bg-[#1c1c1c] hover:bg-[#3ecf8e]/15 text-[#8f8f8f] hover:text-[#3ecf8e] border border-[#2e2e2e] hover:border-[#3ecf8e]/40 transition">
+            Resolve ✓
+          </button>
+        `;
+      } else {
+        quickButtonsHtml = `
+          <button data-quick-move onclick="quickMoveIssue('${issue.id}', 'in_progress')" title="Reopen ticket" class="px-2 py-1 rounded-md text-[11px] font-medium bg-[#1c1c1c] hover:bg-[#2e2e2e] text-[#8f8f8f] hover:text-white border border-[#2e2e2e] transition">
+            ← Reopen
+          </button>
+        `;
+      }
+
+      card.innerHTML = `
+        <!-- Top Row: ID + Severity + Category -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-mono text-[11px] font-semibold text-[#3ecf8e] bg-[#1c1c1c] px-2 py-0.5 rounded-md border border-[#2e2e2e]">${escapeHtml(issue.id)}</span>
+            ${getSeverityBadge(issue.severity)}
+          </div>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#1c1c1c] text-[#b4b4b4] border border-[#2e2e2e]">${escapeHtml(issue.category)}</span>
+        </div>
+
+        <!-- Title & Brief Summary -->
+        <div>
+          <h3 class="text-sm font-semibold text-white group-hover:text-[#3ecf8e] transition leading-snug">${escapeHtml(issue.title)}</h3>
+          <p class="text-xs text-[#8f8f8f] mt-1.5 line-clamp-2 leading-relaxed">${escapeHtml(summaryText)}</p>
+        </div>
+
+        <!-- Indicators (SQL attached, Docs Updated) -->
+        <div class="flex items-center gap-2 flex-wrap">
+          ${hasSql ? `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-[#181818] text-emerald-300/90 border border-[#2e2e2e]">&lt;/&gt; SQL / Log</span>` : ''}
+          ${issue.docsUpdated ? `<span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded bg-[#3ecf8e]/10 text-[#3ecf8e] border border-[#3ecf8e]/30">✓ KB Docs Updated</span>` : ''}
+        </div>
+
+        <!-- Footer: Assignee + Quick Status Move -->
+        <div class="pt-2.5 border-t border-[#2e2e2e]/80 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-[11px] text-[#8f8f8f] truncate">
+            <span class="w-5 h-5 rounded-full bg-[#1c1c1c] border border-[#3e3e3e] flex items-center justify-center text-[10px] font-semibold text-[#ededed] shrink-0">
+              ${escapeHtml((issue.assignee || 'U')[0].toUpperCase())}
+            </span>
+            <span class="truncate">${escapeHtml(issue.assignee || 'Unassigned')}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${quickButtonsHtml}
+          </div>
+        </div>
+      `;
+
+      return card;
+    }
+
+    // =========================================================================
+    // 5. DRAG-AND-DROP & QUICK STATUS TRANSITIONS
+    // =========================================================================
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const col = e.currentTarget;
+      col.classList.add('kanban-col-dragover');
+    }
+
+    function handleDragLeave(e) {
+      const col = e.currentTarget;
+      if (!col.contains(e.relatedTarget)) {
+        col.classList.remove('kanban-col-dragover');
+      }
+    }
+
+    function handleDrop(e, targetStatus) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('kanban-col-dragover');
+      const id = draggedIssueId || e.dataTransfer.getData('text/plain');
+      if (!id) return;
+      quickMoveIssue(id, targetStatus);
+    }
+
+    function quickMoveIssue(id, targetStatus) {
+      const idx = issues.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      if (issues[idx].status === targetStatus) return;
+
+      issues[idx].status = targetStatus;
+      saveIssues();
+      renderBoard();
+
+      const statusLabels = {
+        triage: 'Needs Triage / Repro',
+        in_progress: 'In Progress / Root Cause',
+        resolved: 'Resolved / Docs Updated'
+      };
+      showToast(`Moved ${id} → ${statusLabels[targetStatus]}`);
+    }
+
+    // =========================================================================
+    // 6. DETAIL & TRIAGE DRAWER LOGIC
+    // =========================================================================
+    function openDetailDrawer(id) {
+      const issue = issues.find(i => i.id === id);
+      if (!issue) return;
+
+      document.getElementById('edit-id').value = issue.id;
+      document.getElementById('drawer-issue-id').textContent = issue.id;
+      document.getElementById('drawer-header-title').textContent = issue.title;
+      document.getElementById('edit-title').value = issue.title;
+      document.getElementById('edit-status').value = issue.status;
+      document.getElementById('edit-severity').value = issue.severity;
+      document.getElementById('edit-category').value = issue.category;
+      document.getElementById('edit-assignee').value = issue.assignee || '';
+      document.getElementById('edit-docs-updated').checked = Boolean(issue.docsUpdated);
+      document.getElementById('edit-repro').value = issue.reproSteps || '';
+      document.getElementById('edit-sql').value = issue.sqlSnippet || '';
+      document.getElementById('edit-rootcause').value = issue.rootCause || '';
+
+      const backdrop = document.getElementById('detail-drawer-backdrop');
+      const drawer = document.getElementById('detail-drawer');
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        drawer.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeDetailDrawer() {
+      const backdrop = document.getElementById('detail-drawer-backdrop');
+      const drawer = document.getElementById('detail-drawer');
+      drawer.classList.add('translate-x-full');
+      setTimeout(() => {
+        backdrop.classList.add('hidden');
+      }, 200);
+    }
+
+    function saveDetailChanges(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const idx = issues.findIndex(i => i.id === id);
+      if (idx === -1) return;
+
+      issues[idx] = {
+        ...issues[idx],
+        title: document.getElementById('edit-title').value.trim(),
+        status: document.getElementById('edit-status').value,
+        severity: document.getElementById('edit-severity').value,
+        category: document.getElementById('edit-category').value,
+        assignee: document.getElementById('edit-assignee').value.trim() || 'Unassigned',
+        docsUpdated: document.getElementById('edit-docs-updated').checked,
+        reproSteps: document.getElementById('edit-repro').value,
+        sqlSnippet: document.getElementById('edit-sql').value,
+        rootCause: document.getElementById('edit-rootcause').value
+      };
+
+      saveIssues();
+      renderBoard();
+      closeDetailDrawer();
+      showToast(`Saved updates to ${id}`);
+    }
+
+    function deleteCurrentIssue() {
+      const id = document.getElementById('edit-id').value;
+      issues = issues.filter(i => i.id !== id);
+      saveIssues();
+      renderBoard();
+      closeDetailDrawer();
+      showToast(`Deleted ticket ${id}`);
+    }
+
+    function copySnippetFromDrawer() {
+      const sql = document.getElementById('edit-sql').value;
+      if (!sql.trim()) {
+        showToast('No SQL or log snippet to copy');
+        return;
+      }
+      copyTextSafely(sql, 'SQL / Error Log copied to clipboard');
+    }
+
+    // =========================================================================
+    // 7. "+ NEW ISSUE" MODAL
+    // =========================================================================
+    function openNewModal() {
+      document.getElementById('new-issue-form').reset();
+      document.getElementById('new-assignee').value = 'Rishi A.';
+      const modal = document.getElementById('new-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('new-title').focus();
+    }
+
+    function closeNewModal() {
+      const modal = document.getElementById('new-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function generateNextIssueId() {
+      let maxNum = 100;
+      issues.forEach(item => {
+        const match = /^SUP-(\d+)$/i.exec(item.id);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num > maxNum) maxNum = num;
+        }
+      });
+      return `SUP-${maxNum + 1}`;
+    }
+
+    function createNewIssue(e) {
+      e.preventDefault();
+      const newId = generateNextIssueId();
+      const newTicket = {
+        id: newId,
+        title: document.getElementById('new-title').value.trim(),
+        severity: document.getElementById('new-severity').value,
+        category: document.getElementById('new-category').value,
+        status: document.getElementById('new-status').value,
+        assignee: document.getElementById('new-assignee').value.trim() || 'Unassigned',
+        docsUpdated: false,
+        reproSteps: document.getElementById('new-repro').value,
+        sqlSnippet: document.getElementById('new-sql').value,
+        rootCause: document.getElementById('new-rootcause').value
+      };
+
+      issues.unshift(newTicket);
+      saveIssues();
+      renderBoard();
+      closeNewModal();
+      showToast(`Created ${newId}`);
+    }
+
+    // =========================================================================
+    // 8. EXPORT POSTGRES SQL SEED & JSON
+    // =========================================================================
+    function escapeSqlString(str) {
+      if (str === null || str === undefined) return 'NULL';
+      return `'${String(str).replace(/'/g, "''")}'`;
+    }
+
+    function buildPostgresSqlSeed() {
+      const ddl = `-- Supabase Postgres Schema & Seed for Developer Support Triage Board
+CREATE TABLE IF NOT EXISTS public.support_tickets (
+  id text PRIMARY KEY,
+  title text NOT NULL,
+  severity text NOT NULL CHECK (severity IN ('P0', 'P1', 'P2', 'P3')),
+  category text NOT NULL,
+  status text NOT NULL CHECK (status IN ('triage', 'in_progress', 'resolved')),
+  assignee text,
+  docs_updated boolean NOT NULL DEFAULT false,
+  repro_steps text,
+  sql_snippet text,
+  root_cause text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Enable Row Level Security
+ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
+
+-- Seed / Upsert Current Board Tickets
+INSERT INTO public.support_tickets (
+  id, title, severity, category, status, assignee, docs_updated, repro_steps, sql_snippet, root_cause
+) VALUES
+`;
+
+      if (issues.length === 0) {
+        return ddl.replace('INSERT INTO', '-- No tickets currently on board to insert\n-- INSERT INTO');
+      }
+
+      const rows = issues.map(i => {
+        return `  (${escapeSqlString(i.id)}, ${escapeSqlString(i.title)}, ${escapeSqlString(i.severity)}, ${escapeSqlString(i.category)}, ${escapeSqlString(i.status)}, ${escapeSqlString(i.assignee)}, ${Boolean(i.docsUpdated)}, ${escapeSqlString(i.reproSteps)}, ${escapeSqlString(i.sqlSnippet)}, ${escapeSqlString(i.rootCause)})`;
+      });
+
+      return (
+        ddl +
+        rows.join(',\n') +
+        `\nON CONFLICT (id) DO UPDATE SET\n  title = EXCLUDED.title,\n  severity = EXCLUDED.severity,\n  category = EXCLUDED.category,\n  status = EXCLUDED.status,\n  assignee = EXCLUDED.assignee,\n  docs_updated = EXCLUDED.docs_updated,\n  repro_steps = EXCLUDED.repro_steps,\n  sql_snippet = EXCLUDED.sql_snippet,\n  root_cause = EXCLUDED.root_cause;`
+      );
+    }
+
+    function openExportModal() {
+      const modal = document.getElementById('export-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      switchExportTab(activeExportTab);
+    }
+
+    function closeExportModal() {
+      const modal = document.getElementById('export-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchExportTab(tab) {
+      activeExportTab = tab;
+      const sqlBtn = document.getElementById('tab-sql');
+      const jsonBtn = document.getElementById('tab-json');
+      const output = document.getElementById('export-output');
+
+      if (tab === 'sql') {
+        sqlBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-[#3ecf8e] text-[#121212] transition';
+        jsonBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-[#8f8f8f] hover:text-white transition';
+        output.value = buildPostgresSqlSeed();
+      } else {
+        jsonBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-[#3ecf8e] text-[#121212] transition';
+        sqlBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-[#8f8f8f] hover:text-white transition';
+        output.value = JSON.stringify(issues, null, 2);
+      }
+    }
+
+    function copyExportContent() {
+      const content = document.getElementById('export-output').value;
+      copyTextSafely(content, activeExportTab === 'sql' ? 'Postgres SQL seed copied!' : 'JSON backup copied!');
+    }
+
+    // =========================================================================
+    // 9. RESET DEMO DATA & FILTER LISTENERS
+    // =========================================================================
+    function openResetConfirm() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetConfirm() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetDemoData() {
+      issues = JSON.parse(JSON.stringify(DEFAULT_ISSUES));
+      saveIssues();
+      renderBoard();
+      closeResetConfirm();
+      showToast('Demo support tickets restored');
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      input.value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      renderBoard();
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      loadIssues();
+      renderBoard();
+
+      const searchInput = document.getElementById('search-input');
+      const clearBtn = document.getElementById('clear-search-btn');
+
+      searchInput.addEventListener('input', () => {
+        clearBtn.classList.toggle('hidden', searchInput.value.length === 0);
+        renderBoard();
+      });
+
+      document.getElementById('severity-filter').addEventListener('change', renderBoard);
+      document.getElementById('category-filter').addEventListener('change', renderBoard);
+
+      // Close modals/drawer with Escape key
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeDetailDrawer();
+          closeNewModal();
+          closeExportModal();
+          closeResetConfirm();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
